@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FruitSense | Analisis Kesegaran Apel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="#top"><span class="brand-mark">F</span>Fruit<em>Sense</em></a>
+  <nav>
+    <a href="#analisis">Analisis citra</a>
+    <a href="#fuzzy" class="nav-hot">Fuzzy Lab</a>
+    <a href="#metode">Metode</a>
+  </nav>
+</header>
+
+<main id="top">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-text">
+      <p class="eyebrow">Smart retail · Computer vision · Fuzzy Mamdani</p>
+      <h1>Dari foto apel ke <em>diskon yang bisa dijelaskan.</em></h1>
+      <p class="lead">YOLO11 menemukan apel, lalu Fuzzy Mamdani menerjemahkannya menjadi persentase diskon yang bertahap, bukan lompatan per kelas.</p>
+    </div>
+    <ol class="flow" aria-label="Alur sistem">
+      <li><span class="flow-n">1</span><b>YOLO11</b><small>Deteksi apel</small></li>
+      <li class="flow-hot"><span class="flow-n">2</span><b>Fuzzy Mamdani</b><small>Skor kesegaran → diskon &amp; harga jual</small></li>
+    </ol>
+  </section>
+
+  <!-- 01 ANALISIS -->
+  <section id="analisis" class="columns">
+    <article class="card">
+      <header class="card-head">
+        <div><span class="label">01 / Input</span><h2>Unggah gambar apel</h2></div>
+      </header>
+      <form id="form" novalidate>
+        <label class="dropzone" id="dropzone">
+          <input type="file" id="image" name="image" accept="image/*">
+          <span id="placeholder"><i class="dz-icon">＋</i><strong>Pilih atau seret gambar apel</strong><small>PNG, JPG, WEBP · maks. 10 MB</small></span>
+          <img id="preview" class="hide" alt="Pratinjau gambar">
+        </label>
+        <div class="field">
+          <label for="price">Harga awal (Rp / kg)</label>
+          <input id="price" name="price" type="number" min="1" value="20000" required>
+        </div>
+        <p class="hint" id="modeHint">Skor kesegaran diambil dari slider di <a href="#fuzzy">Fuzzy Lab</a>.
+      </form>
+      <p id="message" class="message" role="status">Siap menerima gambar.</p>
+    </article>
+
+    <article class="card">
+      <header class="card-head">
+        <div><span class="label">02 / Output</span><h2>Hasil deteksi</h2></div>
+        <span class="pill">Live</span>
+      </header>
+      <div id="empty" class="empty">
+        <i class="empty-icon">◉</i>
+        <strong>Belum ada hasil</strong>
+        <p>Unggah gambar, atau langsung coba simulasi di Fuzzy Lab.</p>
+      </div>
+      <div id="results" class="hide">
+        <img id="resultImage" class="result-image" alt="Hasil deteksi YOLO">
+        <div class="stats">
+          <div><small>Apel terdeteksi</small><b id="count">0</b></div>
+          <div><small>Layak jual</small><b id="sellable">0</b></div>
+          <div><small>Busuk</small><b id="rotten">0</b></div>
+          <div><small>Rata-rata diskon</small><b id="avg">—</b></div>
+        </div>
+        <h3 class="sub">Pilih apel untuk dibedah di Fuzzy Lab</h3>
+        <div id="items" class="items"></div>
+      </div>
+    </article>
+  </section>
+
+  <!-- 03 FUZZY LAB -->
+  <section id="fuzzy" class="lab">
+    <header class="lab-head">
+      <div>
+        <span class="label light">03 / Fuzzy Mamdani</span>
+        <h2>Fuzzy Lab</h2>
+        <p>Geser skor kesegaran dan lihat bagaimana keempat tahap Mamdani bekerja secara langsung, dihitung oleh backend Python.</p>
+      </div>
+      <div class="lab-source" id="labSource">
+        <small>Sumber skor</small>
+        <b id="labSourceText">Simulasi manual</b>
+      </div>
+    </header>
+
+    <div class="control">
+      <div class="control-top">
+        <label for="score">Skor kesegaran</label>
+        <output id="scoreOut" class="score-out">70</output>
+      </div>
+      <input id="score" type="range" min="0" max="100" step="1" value="70" aria-label="Skor kesegaran 0 sampai 100">
+      <div class="scale"><span>0 · busuk</span><span>50 · menurun</span><span>100 · sangat segar</span></div>
+      <div id="chips" class="chips hide" aria-label="Apel terdeteksi"></div>
+    </div>
+
+    <div class="steps">
+      <!-- Tahap 1 -->
+      <article class="step">
+        <header><span class="step-n">1</span><div><h3>Fuzzifikasi</h3><p>Skor tegas diubah menjadi derajat keanggotaan.</p></div></header>
+        <svg id="chartIn" class="chart" role="img" aria-label="Fungsi keanggotaan masukan"></svg>
+        <div id="memb" class="memb"></div>
+      </article>
+
+      <!-- Tahap 2 -->
+      <article class="step">
+        <header><span class="step-n">2</span><div><h3>Basis aturan</h3><p>Kekuatan tiap aturan = derajat keanggotaan anteseden.</p></div></header>
+        <div id="rules" class="rules"></div>
+      </article>
+
+      <!-- Tahap 3 -->
+      <article class="step">
+        <header><span class="step-n">3</span><div><h3>Inferensi &amp; agregasi</h3><p>Keluaran dipotong (MIN) lalu digabung (MAX).</p></div></header>
+        <svg id="chartOut" class="chart" role="img" aria-label="Agregasi himpunan keluaran"></svg>
+        <div class="legend" id="legendOut"></div>
+      </article>
+
+      <!-- Tahap 4 -->
+      <article class="step step-result">
+        <header><span class="step-n">4</span><div><h3>Defuzzifikasi (centroid)</h3><p>Titik pusat luas menjadi diskon tunggal.</p></div></header>
+        <div id="notForSale" class="not-for-sale hide"><b>Tidak untuk dijual</b><span>Apel kelas busuk dikeluarkan dari alur fuzzy dan tidak diberi diskon. Grafik di atas hanya ilustrasi untuk skor ini.</span></div>
+        <div id="resultBox">
+          <div class="big"><strong id="discount">0</strong><span>%</span><small>diskon rekomendasi</small></div>
+          <div class="prices">
+            <div><span>Harga awal</span><b id="initial">Rp0</b></div>
+            <div class="final"><span>Harga jual</span><b id="final">Rp0</b></div>
+          </div>
+          <div class="vs">
+            <div class="vs-row"><span>Fuzzy</span><div class="bar"><i id="barFuzzy"></i></div><b id="vsFuzzy">0%</b></div>
+            <div class="vs-row"><span>Tetap</span><div class="bar"><i id="barFixed" class="alt"></i></div><b id="vsFixed">0%</b></div>
+            <p id="vsNote" class="vs-note"></p>
+          </div>
+        </div>
+      </article>
+    </div>
+
+    <article class="step wide">
+      <header><span class="step-n">∿</span><div><h3>Kurva masukan → keluaran</h3><p>Fuzzy memberi diskon yang naik mulus, sedangkan skema tetap melompat per kelas. Selisih keduanya adalah inti perbandingan MAE pada penelitian.</p></div></header>
+      <svg id="chartCurve" class="chart chart-wide" role="img" aria-label="Kurva diskon fuzzy dibanding skema tetap"></svg>
+      <div class="legend">
+        <span><i class="sw sw-fuzzy"></i>Fuzzy Mamdani</span>
+        <span><i class="sw sw-fixed"></i>Skema diskon tetap per kelas</span>
+        <span><i class="sw sw-dot"></i>Skor saat ini</span>
+      </div>
+    </article>
+  </section>
+
+  <!-- 04 METODE -->
+  <section id="metode" class="card method">
+    <div>
+      <span class="label">04 / Catatan metode</span>
+      <h2>Status model &amp; asumsi</h2>
+      <p class="hint">Sesuai proposal, seluruh batas himpunan, aturan, dan pemetaan kelas masih rancangan awal yang perlu divalidasi.</p>
+    </div>
+    <div class="model-items">
+      <p><b>YOLO11</b><small id="yolo">Memeriksa…</small></p>
+      <p><b>Fuzzy Mamdani</b><small id="fuzzyStatus">Memeriksa…</small></p>
+    </div>
+    <ul class="assump">
+      <li>Skor kelas: Segar 90, Menurun 50, Busuk 10; dengan CNN, skor dihitung dari probabilitas sehingga kontinu.</li>
+      <li>Diskon di bawah <b id="minDisc">5</b>% dianggap tidak ada diskon (asumsi kebijakan).</li>
+      <li>Skema tetap pembanding: Segar 0%, Menurun 20%, Rendah 40% (asumsi).</li>
+      <<li>Skor kelas: Segar 90, Menurun 50, Busuk 10.</li>
+    </ul>
+  </section>
+</main>
+
+<footer>FruitSense · YOLO11 + Fuzzy Mamdani · prototipe penelitian</footer>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
